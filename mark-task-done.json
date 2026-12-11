@@ -1,0 +1,136 @@
+{
+  "name": "Mark Task Done",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "task-done",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "22222222-0000-4000-8000-000000000001",
+      "name": "Done Link",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "22222222-0000-4000-8000-0000000000aa"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "PASTE_YOUR_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Task": "={{ $json.query.task }}",
+            "Status": "Done"
+          },
+          "matchingColumns": [
+            "Task"
+          ],
+          "schema": [
+            {
+              "id": "Task",
+              "displayName": "Task",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true,
+              "required": false,
+              "defaultMatch": false
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true,
+              "required": false,
+              "defaultMatch": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true,
+              "required": false,
+              "defaultMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "22222222-0000-4000-8000-000000000002",
+      "name": "Update Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<h2 style=\"font-family:sans-serif;text-align:center;margin-top:80px\">\u2705 Marked done: {{ $('Done Link').first().json.query.task.replace(/&/g,'&amp;').replace(/</g,'&lt;') }}</h2>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "22222222-0000-4000-8000-000000000003",
+      "name": "Show Confirmation",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        640,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Done Link": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Sheet": {
+      "main": [
+        [
+          {
+            "node": "Show Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,194 @@
+{
+  "name": "AI Morning Brief",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "11111111-0000-4000-8000-000000000001",
+      "name": "Every Day 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "returnAll": true,
+        "options": {
+          "singleEvents": true,
+          "orderBy": "startTime",
+          "timeMin": "={{ $now.startOf('day').toISO() }}",
+          "timeMax": "={{ $now.endOf('day').toISO() }}"
+        }
+      },
+      "id": "11111111-0000-4000-8000-000000000002",
+      "name": "Get Events",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.2,
+      "position": [
+        420,
+        300
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "PASTE_YOUR_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sheet1"
+        },
+        "options": {}
+      },
+      "id": "11111111-0000-4000-8000-000000000003",
+      "name": "Get Tasks",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        640,
+        300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const events = $('Get Events').all()\n  .map(i => i.json)\n  .filter(e => e.summary)\n  .map(e => {\n    const time = e.start.dateTime ? DateTime.fromISO(e.start.dateTime).setZone($now.zoneName).toFormat('h:mm a') : 'All day';\n    return `- ${time}: ${e.summary}`;\n  });\n\nconst tasks = $('Get Tasks').all()\n  .map(i => i.json)\n  .filter(t => t.Task && String(t.Status || '').trim().toLowerCase() !== 'done')\n  .map(t => `- ${t.Task} (priority: ${t.Priority || 'not set'})`);\n\nconst date = $now.toFormat('cccc, d LLLL yyyy');\n\nconst prompt = `Today is ${date}.\n\nCalendar events:\n${events.join('\\n') || 'None'}\n\nOpen tasks:\n${tasks.join('\\n') || 'None'}\n\nWrite a friendly morning brief in plain text, under 100 words. List up to 3 priorities, highest priority first, and never add placeholder items. If there are no calendar events, say so in one short sentence. End with one specific, practical first step for the top task. Use only the information above.`;\n\nreturn [{ json: { date, prompt } }];"
+      },
+      "id": "11111111-0000-4000-8000-000000000004",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }] }) }}",
+        "options": {},
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "11111111-0000-4000-8000-000000000005",
+      "name": "Generate Brief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        300
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "sendTo": "PASTE_YOUR_EMAIL",
+        "subject": "=Morning Brief: {{ $('Build Prompt').first().json.date }}",
+        "emailType": "html",
+        "message": "={{ $json.candidates[0].content.parts.filter(p => p.text && !p.thought).map(p => p.text).join('').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\\n/g,'<br>') + '<br><br>' + $('Get Tasks').all().map(i => i.json).filter(t => t.Task && String(t.Status || '').trim().toLowerCase() !== 'done').map(t => `<a href=\"http://localhost:5678/webhook/task-done?task=${encodeURIComponent(t.Task)}\">Mark done: ${t.Task}</a>`).join('<br>') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "11111111-0000-4000-8000-000000000006",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1300,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every Day 8am": {
+      "main": [
+        [
+          {
+            "node": "Get Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Events": {
+      "main": [
+        [
+          {
+            "node": "Get Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tasks": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Brief": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  }
+}
